@@ -160,7 +160,9 @@ export default function ChatView({ channel }: { channel: Channel }) {
       if (found) setFlash({ id: jump.messageId, seq: jump.seq });
       else setJumpNote('That message could not be found. It may have been deleted.');
     });
-    return () => { alive = false; };
+    // If the reader left this channel before the jump finished, drop it here. Otherwise it stays in the search store
+    // and the next time this channel opens it scrolls to that old message instead of the newest one.
+    return () => { alive = false; clearJump(jump.seq); };
   }, [jump?.seq, channel.id]);
 
   useEffect(() => {
