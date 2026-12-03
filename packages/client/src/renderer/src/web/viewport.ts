@@ -49,16 +49,29 @@ export function followVisualViewport(): void {
     html.classList.toggle('cw-kb', typing());
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(apply); };
+  // Look again a little later too: the keyboard slides away over a moment, and iPhone may only settle after that.
+  const later = () => { schedule(); for (const ms of [120, 400]) setTimeout(schedule, ms); };
   vv.addEventListener('resize', schedule);
   vv.addEventListener('scroll', schedule);
   window.addEventListener('resize', schedule);
+  window.addEventListener('orientationchange', later);
+  window.addEventListener('pageshow', later);
+  document.addEventListener('visibilitychange', later);
   document.addEventListener('focusin', schedule);
-  // When the keyboard closes iPhone can leave the page scrolled; put it back. The keyboard slides away over a
-  // moment, so look again once it has gone.
+  // Tapping away ends typing, but the box can also be removed while it still has focus, and no focusout reaches us
+  // then. So every tap re-checks the real state, rather than trusting the last event.
+  document.addEventListener('pointerup', later, true);
+  document.addEventListener('touchend', later, true);
+  // When the keyboard closes iPhone can leave the page scrolled; put it back.
   document.addEventListener('focusout', () => {
     for (const ms of [50, 350, 800]) {
       setTimeout(() => { if (!typing()) window.scrollTo(0, 0); schedule(); }, ms);
     }
   });
+  // Safety net: while the app is sized to the keyboard (or marked as open), keep re-checking until it matches the
+  // real state, so a missed event can't leave the screen squashed.
+  setInterval(() => {
+    if (root.style.height || html.classList.contains('cw-kb')) schedule();
+  }, 500);
   apply();
 }
